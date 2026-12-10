@@ -1,6 +1,7 @@
 import mysql.connector
 import time
 from mysql.connector import Error
+import os
 
 
 IMPORT_LOCK_NAME = "polis_csv_import_lock"
@@ -10,17 +11,32 @@ class Database:
     def __init__(self, config):
         self.config = config
 
-    def connect(self):
-        return mysql.connector.connect(
-            host=self.config["MYSQL_HOST"],
-            port=self.config["MYSQL_PORT"],
-            user=self.config["MYSQL_USER"],
-            password=self.config["MYSQL_PASSWORD"],
-            database=self.config["MYSQL_DATABASE"],
-            charset="utf8mb4",
-            use_unicode=True,
-            autocommit=False,
-        )
+def connect(self):
+    ssl_ca = os.getenv("DB_SSL_CA")
+
+    # Якщо запускаємося на Render, використовуємо CA-сертифікат
+    if not ssl_ca and os.getenv("RENDER"):
+        ssl_ca = "/etc/secrets/ca.pem"
+
+    connection_params = {
+        "host": self.config["MYSQL_HOST"],
+        "port": self.config["MYSQL_PORT"],
+        "user": self.config["MYSQL_USER"],
+        "password": self.config["MYSQL_PASSWORD"],
+        "database": self.config["MYSQL_DATABASE"],
+        "charset": "utf8mb4",
+        "use_unicode": True,
+        "autocommit": False,
+    }
+
+    if ssl_ca:
+        connection_params.update({
+            "ssl_ca": ssl_ca,
+            "ssl_verify_cert": True,
+            "ssl_verify_identity": True,
+        })
+
+    return mysql.connector.connect(**connection_params)
 
     def query(self, sql, params=(), fetch="all"):
         conn = self.connect()
