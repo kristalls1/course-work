@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -43,7 +43,13 @@
     <footer class="footer"><span>POLIS · Система обліку кримінальних справ</span><span>Навчальний проєкт</span></footer>
   </main>
 </div>
-<script>if (window.lucide) lucide.createIcons();</script>
+<script>
+  window.addEventListener('DOMContentLoaded', () => {
+    if (window.lucide) {
+      window.lucide.createIcons();
+    }
+  });
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
