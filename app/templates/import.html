@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% block title %}Імпорт даних — POLIS{% endblock %}
+{% block crumb %}Імпорт даних{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">ЗАВАНТАЖЕННЯ ДАНИХ</div>
+    <h1>Пакетний імпорт CSV</h1>
+    <p>Виберіть декілька CSV-файлів для однієї таблиці. Усі файли будуть імпортовані як одна транзакція.</p>
+  </div>
+</div>
+
+<div class="table-card import-panel">
+  <form id="importForm" enctype="multipart/form-data">
+    <div class="import-controls">
+      <div class="form-field">
+        <label for="table">Таблиця для імпорту</label>
+        <select name="table" id="table" required>
+          {% for key,label in tables.items() %}<option value="{{ key }}">{{ label }} ({{ key }})</option>{% endfor %}
+        </select>
+      </div>
+      <a id="templateLink" class="text-link" href="{{ url_for('main.import_template', table='persons') }}">Завантажити CSV-шаблон</a>
+      <div class="form-field import-file-field">
+        <label for="files">CSV-файли (можна вибрати декілька)</label>
+        <input type="file" name="files" id="files" accept=".csv,text/csv" multiple required>
+        <small class="field-help">Усі файли в одному пакеті мають належати до вибраної таблиці та мати однакові заголовки стовпців. До 20 файлів, до 50 000 рядків загалом.</small>
+      </div>
+    </div>
+
+    <div class="import-hint">
+      <strong>Як працює пакетний імпорт</strong>
+      <span>Перед запуском перевіряються формат CSV, заголовки та сумісність файлів. Значення кожного рядка перевіряються вже під час його додавання до транзакції.</span>
+      <span>Якщо всі файли успішні — виконується один COMMIT. Якщо хоча б один рядок містить помилку (наприклад, порожнє обов’язкове поле) — виконується ROLLBACK для всього пакета, включно з уже обробленими файлами.</span>
+      <span>Під час імпорту записи в попередньому перегляді сірі/неактивні. Після COMMIT вони стають звичайними записами.</span>
+    </div>
+
+    <div class="import-actions">
+      <button class="btn btn-primary" type="submit" id="startImport" disabled><i data-lucide="upload"></i> Почати пакетний імпорт</button>
+      <span id="previewInfo" class="record-count">Оберіть один або декілька CSV-файлів.</span>
+    </div>
+  </form>
+</div>
+
+<section id="previewSection" class="import-preview" hidden>
+  <div class="import-progress-head">
+    <div>
+      <div class="eyebrow">ПОТОЧНИЙ СТАН</div>
+      <h2 id="progressTitle">Попередній перегляд</h2>
+      <p id="progressMessage">Усі файли очікують на імпорт.</p>
+    </div>
+    <div class="progress-count" id="progressCount">0 / 0</div>
+  </div>
+  <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+  <div class="import-legend">
+    <span><i class="legend-dot pending"></i> Очікує</span>
+    <span><i class="legend-dot current"></i> Додається</span>
+    <span><i class="legend-dot committed"></i> Збережено</span>
+    <span><i class="legend-dot pending"></i> Відкочено при помилці</span>
+  </div>
+  <div class="table-card import-preview-card">
+    <div class="table-wrap">
+      <table id="previewTable">
+        <thead><tr id="previewHead"></tr></thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const form = document.getElementById('importForm');
+  const tableSelect = document.getElementById('table');
+  const fileInput = document.getElementById('files');
+  const templateLink = document.getElementById('templateLink');
+  const startButton = document.getElementById('startImport');
+  const previewInfo = document.getElementById('previewInfo');
+  const previewSection = document.getElementById('previewSection');
+  const previewHead = document.getElementById('previewHead');
+  const previewBody = document.getElementById('previewBody');
+  const progressTitle = document.getElementById('progressTitle');
+  const progressMessage = document.getElementById('progressMessage');
+  const progressCount = document.getElementById('progressCount');
+  const progressBar = document.getElementById('progressBar');
+  let previewRows = [];
+  let selectedFiles = [];
+  let importing = false;
+
+  const setTemplateLink = () => {
+    templateLink.href = `/import/template/${encodeURIComponent(tableSelect.value)}`;
+  };
+
+  function resetPreview(message = 'Оберіть один або декілька CSV-файлів.') {
+    previewRows = [];
+    selectedFiles = [];
+    previewSection.hidden = true;
+    previewHead.replaceChildren();
+    previewBody.replaceChildren();
+    startButton.disabled = true;
+    previewInfo.textContent = message;
+  }
+
+  function makeCell(text, tag = 'td') {
+    const cell = document.createElement(tag);
+    cell.textContent = text == null ? '—' : String(text);
+    return cell;
+  }
+
+  function renderPreview(result) {
+    previewRows = [];
+    selectedFiles = Array.from(fileInput.files);
+    previewHead.replaceChildren();
+    previewBody.replaceChildren();
+    previewHead.appendChild(makeCell('CSV-ФАЙЛ', 'th'));
+    result.headers.forEach(header => previewHead.appendChild(makeCell(header, 'th')));
+    previewHead.appendChild(makeCell('СТАН', 'th'));
+
+    let globalIndex = 0;
+    result.groups.forEach(group => {
+      group.rows.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = 'import-row is-pending';
+        tr.dataset.index = globalIndex;
+        tr.appendChild(makeCell(group.filename));
+        row.forEach(value => tr.appendChild(makeCell(value)));
+        const state = makeCell('Очікує');
+        state.className = 'import-row-state';
+        tr.appendChild(state);
+        previewBody.appendChild(tr);
+        previewRows.push({ file: group.filename, row });
+        globalIndex += 1;
+      });
+    });
+
+    previewSection.hidden = false;
+    progressTitle.textContent = 'Попередній перегляд пакетного імпорту';
+    progressMessage.textContent = `${result.files} файлів перевірено. Усі ${result.total} рядків очікують на імпорт.`;
+    progressCount.textContent = `0 / ${result.total}`;
+    progressBar.style.width = '0%';
+    previewInfo.textContent = `${result.files} файлів · ${result.total} записів готові до імпорту.`;
+    startButton.disabled = result.total === 0;
+  }
+
+  async function loadPreview() {
+    resetPreview('Перевіряємо всі вибрані файли…');
+    const files = Array.from(fileInput.files || []);
+    if (!files.length) return;
+    if (files.length > 20) {
+      resetPreview('Можна вибрати не більше 20 файлів за один пакет.');
+      return;
+    }
+    const data = new FormData();
+    data.append('table', tableSelect.value);
+    files.forEach(file => data.append('files', file));
+    try {
+      const response = await fetch('{{ url_for("main.import_preview") }}', { method: 'POST', body: data });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message || 'Не вдалося перевірити файли.');
+      renderPreview(result);
+    } catch (error) {
+      resetPreview(`Помилка перевірки пакета: ${error.message}`);
+    }
+  }
+
+  function updateRow(index, className, label) {
+    const row = previewBody.querySelector(`tr[data-index="${index}"]`);
+    if (!row) return;
+    row.classList.remove('is-pending', 'is-current', 'is-staged', 'is-committed', 'is-failed', 'is-rolled-back');
+    row.classList.add(className);
+    row.querySelector('.import-row-state').textContent = label;
+  }
+
+  function setAllRolledBack(failedIndex = null) {
+    previewRows.forEach((_, index) => {
+      if (index === failedIndex) updateRow(index, 'is-failed', 'Помилка');
+      else updateRow(index, 'is-rolled-back', 'Відкочено');
+    });
+  }
+
+  async function startImport(event) {
+    event.preventDefault();
+    if (importing || !selectedFiles.length || !previewRows.length) return;
+    importing = true;
+    startButton.disabled = true;
+    fileInput.disabled = true;
+    tableSelect.disabled = true;
+    progressTitle.textContent = 'Пакетний імпорт виконується';
+    progressMessage.textContent = 'Усі файли додаються в межах однієї транзакції. До COMMIT зміни не є остаточними.';
+
+    const data = new FormData();
+    data.append('table', tableSelect.value);
+    selectedFiles.forEach(file => data.append('files', file));
+    let finalEvent = null;
+    const total = previewRows.length;
+
+    try {
+      const response = await fetch('{{ url_for("main.import_stream") }}', { method: 'POST', body: data });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Сервер відхилив пакетний імпорт.');
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      const processEvent = eventData => {
+        finalEvent = eventData;
+        if (eventData.type === 'processing') {
+          updateRow(eventData.index, 'is-current', 'Додається…');
+          progressMessage.textContent = `Файл «${eventData.file}», рядок ${eventData.file_row}. Оброблено ${eventData.inserted} із ${total}.`;
+        } else if (eventData.type === 'staged') {
+          updateRow(eventData.index, 'is-staged', 'У транзакції');
+          progressCount.textContent = `${eventData.inserted} / ${total}`;
+          progressBar.style.width = `${Math.round(eventData.inserted / total * 100)}%`;
+        } else if (eventData.type === 'done') {
+          previewRows.forEach((_, index) => updateRow(index, 'is-committed', 'Збережено'));
+          progressTitle.textContent = 'Пакет успішно імпортовано';
+          progressMessage.textContent = `COMMIT виконано. Збережено ${eventData.inserted} записів із ${eventData.files} файлів.`;
+          progressCount.textContent = `${eventData.inserted} / ${eventData.total}`;
+          progressBar.style.width = '100%';
+        } else if (eventData.type === 'error') {
+          setAllRolledBack(eventData.index);
+          progressTitle.textContent = 'Пакет імпорту скасовано';
+          progressMessage.textContent = `${eventData.message} Усі ${eventData.inserted_before_rollback || 0} попередньо доданих записів також відкочено (ROLLBACK).`;
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) if (line.trim()) processEvent(JSON.parse(line));
+      }
+      if (buffer.trim()) processEvent(JSON.parse(buffer));
+      if (!finalEvent || !['done', 'error'].includes(finalEvent.type)) {
+        throw new Error('З’єднання перервалося до завершення транзакції. Перевірте базу перед повторним запуском.');
+      }
+    } catch (error) {
+      progressTitle.textContent = 'Не вдалося завершити імпорт';
+      progressMessage.textContent = error.message;
+    } finally {
+      importing = false;
+      fileInput.disabled = false;
+      tableSelect.disabled = false;
+      startButton.disabled = true;
+      previewInfo.textContent = 'Для нового пакета виберіть файли ще раз.';
+    }
+  }
+
+  tableSelect.addEventListener('change', () => { setTemplateLink(); resetPreview(); });
+  fileInput.addEventListener('change', loadPreview);
+  form.addEventListener('submit', startImport);
+  setTemplateLink();
+})();
+</script>
+{% endblock %}

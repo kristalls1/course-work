@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}POLIS — Case Management{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('main.dashboard') }}">
+      <span class="brand-mark"><i data-lucide="shield-check"></i></span>
+      <span>POLIS<small>CASE MANAGEMENT</small></span>
+    </a>
+    <div class="nav-caption">РОБОЧИЙ ПРОСТІР</div>
+    <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}" href="{{ url_for('main.dashboard') }}"><i data-lucide="layout-dashboard"></i> Огляд системи</a>
+    <div class="nav-caption">БАЗА ДАНИХ</div>
+    <a class="nav-link {% if request.endpoint in ['main.import_data'] %}active{% endif %}" href="{{ url_for('main.import_data') }}"><i data-lucide="file-up"></i> Імпорт даних</a>
+    {% for key,label in table_labels.items() %}
+      <a class="nav-link {% if request.view_args and request.view_args.get('table') == key %}active{% endif %}" href="{{ url_for('main.listing', table=key) }}"><i data-lucide="{{ table_icons.get(key, 'database') }}"></i> {{ label }}</a>
+    {% endfor %}
+    <div class="sidebar-bottom">
+      <div class="secure-chip"><span class="pulse"></span><span>Локальна база даних<small>MySQL · police_db</small></span></div>
+      <span class="version">POLIS SYSTEM · DEMO 1.0</span>
+    </div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar">
+      <div class="crumb"><a href="{{ url_for('main.dashboard') }}">POLIS</a><span>/</span>{% block crumb %}Огляд системи{% endblock %}</div>
+      <div class="top-actions"><div class="system-status"><span class="pulse"></span> Робоче середовище</div><div class="avatar">P</div></div>
+    </header>
+    <section class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category,message in messages %}<div class="alert {{ 'danger' if category in ['danger','error'] else 'success' }}">{{ message }}</div>{% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </section>
+    <footer class="footer"><span>POLIS · Система обліку кримінальних справ</span><span>Навчальний проєкт</span></footer>
+  </main>
+</div>
+<script>if (window.lucide) lucide.createIcons();</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

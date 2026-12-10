@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} — POLIS{% endblock %}
+{% block crumb %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">КЕРУВАННЯ ДАНИМИ</div><h1>{{ title }}</h1><p>Перегляд, пошук, створення та редагування записів.</p></div><a class="btn btn-primary" href="{{ url_for('main.create', table=table) }}"><i data-lucide="plus"></i> Додати запис</a></div>
+<div class="toolbar"><form class="search-form" method="get"><i data-lucide="search"></i><input type="search" name="q" value="{{ search }}" placeholder="Пошук у записах..."><button type="submit">Знайти</button></form><span class="record-count"><b>{{ rows|length }}</b> записів у вибірці</span></div>
+<div class="table-card"><div class="table-wrap"><table><thead><tr>{% for col in columns %}<th>{{ column_labels.get(col.COLUMN_NAME, col.COLUMN_NAME) }}</th>{% endfor %}<th>ДІЇ</th></tr></thead><tbody>
+{% for row in rows %}<tr>{% for col in columns %}{% set name = col.COLUMN_NAME %}<td class="{{ 'primary-cell' if name in pk else '' }}">{% if name not in pk and row.get('__display_' ~ name) is not none %}{{ row.get('__display_' ~ name) }}{% else %}{{ row.get(name) if row.get(name) is not none else '—' }}{% endif %}</td>{% endfor %}<td><div class="actions"><a class="action-btn edit" title="Редагувати" href="{{ url_for('main.edit', table=table, key=row['_pk_key']) }}"><i data-lucide="pencil"></i></a><form method="post" action="{{ url_for('main.delete', table=table, key=row['_pk_key']) }}" onsubmit="return confirm('Видалити цей запис?')"><button class="action-btn delete" title="Видалити" type="submit"><i data-lucide="trash-2"></i></button></form></div></td></tr>
+{% else %}<tr><td class="empty" colspan="{{ columns|length + 1 }}">Записів не знайдено.</td></tr>{% endfor %}
+</tbody></table></div><div class="table-note">Первинні ключі виділено жирним. Зовнішні ключі відображають назви пов'язаних записів, якщо вони доступні.</div></div>
+{% endblock %}

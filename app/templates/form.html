@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Новий запис' if mode == 'new' else 'Редагування' }} — {{ title }}{% endblock %}
+{% block crumb %}<a href="{{ url_for('main.listing', table=table) }}">{{ title }}</a><span>/</span>{{ 'Новий запис' if mode == 'new' else 'Редагування' }}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">КЕРУВАННЯ ДАНИМИ</div><h1>{{ 'Створити запис' if mode == 'new' else 'Редагувати запис' }}</h1><p>{{ title }}</p></div></div>
+<form method="post" class="form-card"><div class="form-grid">
+{% for col in columns %}{% set name=col.COLUMN_NAME %}{% if 'auto_increment' not in (col.EXTRA or '') and (mode == 'new' or name not in pk) %}
+<div class="form-field {% if col.DATA_TYPE in ['text','longtext','mediumtext'] %}wide{% endif %}"><label for="f_{{ name }}">{{ column_labels.get(name, name) }}{% if col.IS_NULLABLE == 'NO' and col.COLUMN_DEFAULT is none %}<span> *</span>{% endif %}</label>
+{% if name in options %}<select id="f_{{ name }}" name="{{ name }}" {% if col.IS_NULLABLE == 'NO' %}required{% endif %}>{% if col.IS_NULLABLE == 'YES' %}<option value="">— Не вибрано —</option>{% endif %}{% for opt in options[name] %}<option value="{{ opt.id }}" {% if record.get(name)|string == opt.id|string %}selected{% endif %}>{{ opt.label }}</option>{% endfor %}</select>
+{% elif col.DATA_TYPE in ['text','longtext','mediumtext'] %}<textarea id="f_{{ name }}" name="{{ name }}" rows="4" {% if col.IS_NULLABLE == 'NO' %}required{% endif %}>{{ record.get(name, '') or '' }}</textarea>
+{% else %}<input id="f_{{ name }}" name="{{ name }}" value="{{ record.get(name, '') if record.get(name) is not none else '' }}" {% if col.DATA_TYPE in ['date'] %}type="date"{% elif col.DATA_TYPE in ['datetime','timestamp'] %}type="datetime-local"{% elif col.DATA_TYPE in ['int','decimal','float','double'] %}type="number" step="any"{% elif col.DATA_TYPE == 'time' %}type="time"{% else %}type="text"{% endif %} {% if col.IS_NULLABLE == 'NO' and col.COLUMN_DEFAULT is none %}required{% endif %}>{% endif %}</div>
+{% endif %}{% endfor %}</div><div class="form-footer"><a class="btn btn-ghost" href="{{ url_for('main.listing', table=table) }}">Скасувати</a><button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Зберегти</button></div></form>
+{% endblock %}

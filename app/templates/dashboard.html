@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Огляд системи — POLIS{% endblock %}
+{% block crumb %}Огляд системи{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">ІНФОРМАЦІЙНА СИСТЕМА POLIS</div><h1>Огляд системи</h1><p>Єдиний простір для керування обліковими даними та матеріалами справ.</p></div><a class="btn btn-primary" href="{{ url_for('main.import_data') }}"><i data-lucide="file-up"></i> Імпорт даних</a></div>
+{% if db_error %}<div class="alert danger">Не вдалося підключитися до бази даних: {{ db_error }}. Перевірте параметри .env та доступність MySQL.</div>{% endif %}
+<div class="welcome-panel"><div><div class="welcome-label">ІНФОРМАЦІЙНА СИСТЕМА POLIS</div><h2>Керування справами<br><span>в одному робочому просторі</span></h2><p>Переглядайте записи, контролюйте пов'язані дані та виконуйте імпорт із CSV.</p></div><div class="welcome-art"><div class="ring ring-one"></div><div class="ring ring-two"></div><i data-lucide="shield-check"></i><span class="art-dot dot-one"></span><span class="art-dot dot-two"></span></div></div>
+<div class="section-head"><div><h2>Статистика бази даних</h2><p>Кількість записів у кожній таблиці</p></div><span class="live-tag"><span class="pulse"></span> СТАН БАЗИ</span></div>
+<div class="stats-grid">
+{% for key,label in table_labels.items() %}<a class="stat-card" href="{{ url_for('main.listing', table=key) }}"><div class="stat-top">{{ label }}<span class="stat-icon blue"><i data-lucide="{{ table_icons.get(key, 'database') }}"></i></span></div><div class="stat-number">{{ counts.get(key, 0) }}</div><div class="stat-foot"><span>Переглянути записи</span><i data-lucide="arrow-up-right"></i></div></a>{% endfor %}
+</div>
+<div class="section-head"><div><h2>Останні кримінальні справи</h2><p>Нещодавно відкриті справи та відповідальні працівники</p></div><a class="text-link" href="{{ url_for('main.listing', table='cases') }}">Усі справи <i data-lucide="arrow-right"></i></a></div>
+<div class="table-card"><div class="table-wrap"><table><thead><tr><th>НОМЕР СПРАВИ</th><th>СТАТУС</th><th>ДАТА ВІДКРИТТЯ</th><th>ВІДПОВІДАЛЬНИЙ ПРАЦІВНИК</th></tr></thead><tbody>{% for row in recent %}<tr><td class="primary-cell">{{ row.case_number }}</td><td><span class="status-pill">{{ row.status }}</span></td><td>{{ row.opened_at }}</td><td>{{ row.officer }}</td></tr>{% else %}<tr><td colspan="4" class="empty">Немає записів для відображення.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}
