@@ -177,6 +177,11 @@ def table_rows(table, search=""):
 
     rows = db().query(sql, tuple(params))
 
+    # Формуємо значення первинного ключа для посилань редагування та видалення.
+    # Підтримується як звичайний, так і складений первинний ключ.
+    for row in rows:
+        row["_pk_key"] = "~".join(str(row[column]) for column in pk)
+
     return rows, cols, pk
 
 
@@ -386,7 +391,9 @@ def create(table):
         columns=cols,
         fks=fks,
         options=fk_options(fks),
-        record={}
+        record={},
+        pk=pk,
+        column_labels=COLUMN_LABELS
     )
 
 
@@ -465,7 +472,9 @@ def edit(table, key):
         columns=cols,
         fks=fks,
         options=fk_options(fks),
-        record=record
+        record=record,
+        pk=pk,
+        column_labels=COLUMN_LABELS
     )
 
 
